@@ -1,0 +1,42 @@
+# Roadmap
+
+The development priority is a Windows PC loop the user can verify directly:
+record real activity, read the reason for a decision, receive timely help,
+and check the result. Each increment starts with one sentence describing
+what the user can newly do. See the [development guide](../AGENTS.md).
+
+| Priority | User outcome | State on `develop` | Windows acceptance |
+| --- | --- | --- | --- |
+| 1. Activity | See the apps just used and the time spent in each. | Rust records foreground activity. WinUI 3 reads today's totals and recent intervals. | Switch between real apps, then lock and unlock. Compare known activity with the live view and timeline. Check gaps and unknown time. |
+| 2. Reasons | Understand why CyberSpine offered help or stayed quiet. | WinUI 3 renders resident judgments and rules. A foreground judgment recording mode and an authorized DeepSeek evaluation are available for trials. | Exercise both a suggestion and a quiet outcome. Compare displayed reasons with the observed activity. |
+| 3. Help | Reopen a registered folder after unlock and see what happened. | The resident can generate the suggestion from the observed lock and activity. GPUI handles confirmation and receipt display. | Approve once, observe Explorer, restart, and read back the receipt. Ignore or let another offer expire and observe no launch. |
+| 4. Desktop experience | Read useful status from the tray and handle the whole loop in a native window. | WinUI 3 is a separate read-only client. The current tray and trial package open GPUI. | Wire confirmation, receipts and tray entry into WinUI 3. Verify plain-language labels, keyboard use, DPI, theme and low idle cost. |
+
+Use the [current handoff](../HANDOFF.md) and
+[Windows acceptance kit](../tools/gate2-acceptance/README.md) on one identified
+build. A successful build or synthetic check is engineering evidence. Product
+acceptance records the observed activity, decision, action and receipt from
+the interactive Windows session.
+
+## WinUI 3 transition
+
+The Rust resident stays in the user session. C# and WinUI 3 provide the
+on-demand client. New UI features target WinUI 3. Keep GPUI available for
+maintenance, comparison and approvals until the native path is ready. Compare
+startup, responsiveness and memory on the same PC, and verify that closing
+WinUI releases the frontend process while activity recording continues. Use
+those results to decide the default switch and GPUI retirement. See the
+[client build and checks](winui3-client.md).
+
+## After the core loop
+
+- Use the existing optional DeepSeek API path for real model-assisted
+  validation. Evaluate on-device inference using fixed inputs and measured
+  decision quality, latency, memory and power before integrating a runtime.
+- Expand only the sensors and data controls needed by proven scenarios.
+  Keep independent permission switches, retention and audit.
+- Extend provider selection, MCP interoperability and ACP specialist-agent
+  work after the core loop. Validate bounded permissions, cancellation,
+  cleanup and result write-back before live delegation.
+- Evaluate distribution and signed updates for the chosen client. A third-party
+  plugin runtime and community store remain longer-term goals.

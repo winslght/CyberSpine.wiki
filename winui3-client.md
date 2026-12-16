@@ -1,0 +1,70 @@
+# WinUI 3 客户端
+
+WinUI 3 客户端从 Rust 后台读取活动、判断和工作区建议。双击窗口程序时，它会连接已经运行的配套后台，或者通过托盘启动后台。
+
+- **今日概览**显示当前前台、当前情况、情况说明、近七日专注统计和最近判断。点「查看今天的活动明细」进入「今天」。
+- **今天**按北京时间显示后台已保存的应用和锁屏记录。每段有起止时间和时长，可翻页。点前台应用、锁屏、未记录的间隔或单个应用的用时，可查看算进这个数字的时段。刷新可查看更新后的记录。
+- **判断**显示应用切换判断与本机规则，标明当时的观察、判断过程和已有建议。
+- **待确认**显示建议打开的工作区、原因和到期时间。批准打开只对当前这条建议生效，忽略和拒绝会关闭建议。最近打开记录显示后台保存的结果。
+
+## 构建与启动
+
+需要 Windows x64、PowerShell 7、现有项目的 Rust MSVC 工具链，以及 .NET 10 SDK x64。用 .NET SDK 10.0.405 和 Windows SDK 10.0.26100 验证。运行需要 .NET 10 x64 运行时和 Windows App Runtime 2.7.2 x64。项目锁定微软的 WinUI 和 Runtime 组件，不依赖 Visual Studio IDE。
+
+从仓库根目录构建 WinUI、Rust 桥接、托盘和后台。重新构建前先退出正在使用输出目录的 CyberSpine 进程。
+
+```powershell
+./clients/CyberSpine.WinUI/build.ps1
+```
+
+在仓库同级的 `Builds/WinUI3` 双击 `CyberSpine.WinUI.exe`，也可以在构建时传 `-Launch`。保留同目录的 `cyberspine.exe`、`cyberspine-tray.exe`、DLL、PRI 和 XBF。自带 SDK 时可用 `-DotNet` 指定完整路径。构建中间文件放在 `Builds/Cache`。
+
+双击冷启动的托盘会打开 WinUI。关闭 WinUI 窗口只退出窗口。需要停止托盘管理的后台时，右键任务栏通知区的 CyberSpine 图标，选「退出托盘」。图标可能在隐藏图标菜单里。后台退出后，当前窗口会显示断开连接。需要重新运行时，关闭窗口再双击。
+
+已有从其他位置手动启动的同版本后台时，仍可沿用原命令。先在一个终端运行 `cyberspine.exe --launch`，再在另一个 PowerShell 7 终端执行下面的命令。
+
+```powershell
+$resident = (Resolve-Path -LiteralPath '..\Builds\Cache\Cargo\release\cyberspine.exe').Path
+./clients/CyberSpine.WinUI/build.ps1 -ResidentImage $resident -Launch
+```
+
+`-ResidentImage` 会把可信的绝对路径写入 `resident-image.txt`，供 WinUI 连接原位置的后台。默认构建保留已有的这份配置。可在没有这份文件的干净部署中直接使用同目录配套。原路径后台由其启动入口负责退出。通过终端启动时，到原终端按 Ctrl+C。
+
+## 手动试用工作区批准
+
+从同一构建的输出目录双击 `CyberSpine.WinUI.exe`，后台默认信任其自身同目录下的
+`CyberSpine.WinUI.exe` 映像路径，无需设置环境变量。试用需要恰好一个已登记且可用的
+工作区。在「待确认」发起试用后，托盘菜单也会显示这条待确认。请从可信的安装目录
+运行配套程序，并限制其他用户对该目录的写入。
+
+如果开发时从其他目录手动启动后台，可在**启动后台**的 PowerShell 中用
+`CYBERSPINE_WINUI_REVIEW_IMAGE` 指定本次构建的 `CyberSpine.WinUI.exe` 完整路径，
+再以 `-ResidentImage` 连接该后台。
+
+在本机解锁的桌面打开 WinUI「待确认」，切到窗口前台后点「批准打开」。后台会在
+接受批准前和发出打开请求前向 Windows 核对登录、输入桌面及请求窗口。被拦截时可点
+「查看原因」。看到「资源管理器已接受打开请求」后，可在资源管理器确认实际目录。
+
+## 数据与边界
+
+Rust 桥接 DLL 复用现有的 UI 令牌发现、管道角色、认证和用户校验。连接时使用同目录后台映像以及明确配置的旧后台映像。冷启动只执行同目录配套，启动前校验托盘和后台文件的构建指纹。与 `cyberspine.exe --launch` 一样，默认开启前台应用和空闲感知，屏幕、Wi-Fi 和电源感知默认关闭。已有后台沿用它自己的采集与暂停状态。「设置」显示后台报告的采集设置，取不到状态时会明确标示。
+
+桥接返回有限大小的版本化 UTF-8 展示数据，并通过现有界面角色提交单条建议的决定。普通建议的路径和批准凭证留在后台，后台核对建议、执行并保存结果。C# 在工作线程调用它，连接正常时每五秒刷新。断连退避到最长三十秒并清空旧的展示数据。当前应用及持续时间只使用后台已观测的读数，历史沿用 GPUI 的活动回退条件。关闭 WinUI 窗口会结束客户端进程，采集仍由 Rust 后台负责。
+
+原生 XAML 控件使用微软 Windows App SDK。NuGet 依赖由微软维护，二进制许可见各包的 `license.txt`。用共享的 Windows App Runtime 代替随客户端复制整个运行时，以减小工作目录。WinUI NuGet 包会传递提供 WebView2 组件，客户端的页面全部使用 XAML，运行验证中没有加载 WebView2Loader。
+
+## Windows 验收
+
+用同一版本的后台依次运行 WinUI 和 GPUI。记录 Windows 版本、缩放、主题和电源模式。
+
+1. 切换应用并锁屏、解锁。核对当前前台、今日用时、近期时段，以及空白和未知状态。
+2. 用「退出托盘」停止双击拉起的后台，确认 WinUI 清除旧数据。关窗再双击，确认重新开始连接。旧命令行路径另验一次。
+3. 记录从启动到首屏的时间、滚动和切换页面时的响应、前端内存和后台空闲资源用量。
+   检查混合 DPI、浅色和深色模式、键盘及屏幕阅读器。
+4. 关闭 WinUI，确认前端进程退出，Rust 后台继续记录。重新打开后核对期间新增的活动。
+
+5. 触发一条实际工作区建议，在「待确认」核对工作区、原因和到期时间。批准后检查资源管理器和打开记录。分别试一次忽略、拒绝和过期，核对工作区没有打开。
+
+- [WinUI 3 官方文档](https://learn.microsoft.com/en-us/windows/apps/winui/winui3/)
+- [Windows App SDK 项目属性和自动初始化](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/project-properties)
+- [Windows App SDK 发行通道](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/release-channels)
